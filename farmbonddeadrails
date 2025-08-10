@@ -1,0 +1,68 @@
+-- Server script: place in ServerScriptService
+-- Requirement: a Part named "FarmZone" in Workspace
+
+local FARM_ZONE_NAME = "FarmZone"
+local BOND_PER_TICK = 1       -- amount given each cycle
+local TICK_INTERVAL = 2       -- seconds between each reward
+
+local workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
+
+local farmZone = workspace:FindFirstChild(FARM_ZONE_NAME)
+if not farmZone or not farmZone:IsA("BasePart") then
+    warn("FarmZone Part not found. Please add a Part named '"..FARM_ZONE_NAME.."' to Workspace.")
+    return
+end
+
+-- Ensure leaderstats exist for the player
+local function setupLeaderstats(player)
+    if player:FindFirstChild("leaderstats") then return end
+    local leaderstats = Instance.new("Folder")
+    leaderstats.Name = "leaderstats"
+    leaderstats.Parent = player
+
+    local bonds = Instance.new("IntValue")
+    bonds.Name = "Tớ Là TuanAnh 🍓" -- custom display name
+    bonds.Value = 0
+    bonds.Parent = leaderstats
+end
+
+Players.PlayerAdded:Connect(function(player)
+    setupLeaderstats(player)
+end)
+
+-- Track players inside the zone
+local playersInZone = {}
+
+farmZone.Touched:Connect(function(hit)
+    local character = hit:FindFirstAncestorOfClass("Model")
+    if not character then return end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
+    local player = Players:GetPlayerFromCharacter(character)
+    if not player then return end
+
+    if not playersInZone[player] then
+        playersInZone[player] = true
+        spawn(function()
+            while playersInZone[player] and player.Parent do
+                local root = character:FindFirstChild("HumanoidRootPart")
+                if not root then break end
+                local distance = (root.Position - farmZone.Position).Magnitude
+                -- If too far from the part, stop giving rewards
+                if distance > (math.max(farmZone.Size.X, farmZone.Size.Y, farmZone.Size.Z) * 1.2) then
+                    playersInZone[player] = nil
+                    break
+                end
+
+                if player:FindFirstChild("leaderstats") and player.leaderstats:FindFirstChild("Tớ Là TuanAnh 🍓") then
+                    player.leaderstats["Tớ Là TuanAnh 🍓"].Value =
+                        player.leaderstats["Tớ Là TuanAnh 🍓"].Value + BOND_PER_TICK
+                end
+
+                wait(TICK_INTERVAL)
+            end
+            playersInZone[player] = nil
+        end)
+    end
+end)
